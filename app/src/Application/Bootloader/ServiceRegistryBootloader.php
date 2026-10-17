@@ -16,9 +16,6 @@ final class ServiceRegistryBootloader extends Bootloader
         ServiceRegistry::class => [self::class, "initServiceRegistry"],
     ];
 
-    /**
-     * @param ConfiguratorInterface $config
-     */
     public function __construct(
         private readonly ConfiguratorInterface $config,
     ) {}

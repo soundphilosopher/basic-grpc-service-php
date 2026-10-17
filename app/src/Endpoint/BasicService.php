@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace App\Endpoint;
 
+use Amp\Future;
 use App\Utils\ExternalCall;
 use App\Utils\Talk;
-use Google\Protobuf\Timestamp;
-use Basic\Service\V1\Proto\BackgroundResponseEvent;
-use Google\Protobuf\Any;
 use Basic\Service\V1\Proto\BackgroundRequest;
 use Basic\Service\V1\Proto\BackgroundResponse;
+use Basic\Service\V1\Proto\BackgroundResponseEvent;
 use Basic\Service\V1\Proto\HelloRequest;
 use Basic\Service\V1\Proto\HelloResponse;
 use Basic\Service\V1\Proto\HelloResponseEvent;
@@ -18,10 +17,12 @@ use Basic\Service\V1\Proto\State;
 use Basic\Service\V1\Proto\TalkRequest;
 use Basic\Service\V1\Proto\TalkResponse;
 use Basic\V1\Proto\BasicServiceInterface;
+use Google\Protobuf\Any;
+use Google\Protobuf\Timestamp;
 use Io\CloudEvents\V1\Proto\CloudEvent;
 use Psr\Log\LoggerInterface;
 use Spiral\RoadRunner\GRPC;
-use Amp\Future;
+
 use function Amp\async;
 use function Amp\delay;
 
@@ -81,8 +82,8 @@ final class BasicService implements BasicServiceInterface
         $event->setStartedAt($startedAt);
 
         for ($i = 0; $i < $in->getProcesses(); $i++) {
-            $features[$i] = async(function () use ($externalService, $i) {
-                delay(random_int(1, 3));
+            $features[$i] = async(static function () use ($externalService, $i) {
+                delay(\random_int(1, 3));
                 return $externalService->call("service-{$i}", "0.{$i}.1");
             });
         }

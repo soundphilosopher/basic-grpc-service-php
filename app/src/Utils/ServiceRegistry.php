@@ -29,12 +29,12 @@ final class ServiceRegistry
 
     public function __construct(string $descriptorPath)
     {
-        if (!is_file($descriptorPath)) {
+        if (!\is_file($descriptorPath)) {
             throw new \RuntimeException(
                 "Descriptor file not found: {$descriptorPath}",
             );
         }
-        $bytes = file_get_contents($descriptorPath);
+        $bytes = \file_get_contents($descriptorPath);
         if ($bytes === false) {
             throw new \RuntimeException(
                 "Failed to read descriptor file: {$descriptorPath}",
@@ -76,7 +76,7 @@ final class ServiceRegistry
             return null;
         }
         $files = $this->collectFileWithDeps($file);
-        return array_map(
+        return \array_map(
             static fn(FileDescriptorProto $f): mixed => $f->serializeToString(),
             $files,
         );
@@ -93,7 +93,7 @@ final class ServiceRegistry
             return null;
         }
         $files = $this->collectFileWithDeps($file);
-        return array_map(
+        return \array_map(
             static fn(FileDescriptorProto $f): mixed => $f->serializeToString(),
             $files,
         );
@@ -116,7 +116,7 @@ final class ServiceRegistry
             return null;
         }
         $files = $this->collectFileWithDeps($file);
-        return array_map(
+        return \array_map(
             static fn(FileDescriptorProto $f): mixed => $f->serializeToString(),
             $files,
         );
@@ -131,7 +131,7 @@ final class ServiceRegistry
     {
         $byNum = $this->extensionsByExtendee[$fqMessage] ?? [];
         // keys are numbers, values are files; return the numbers as an unsorted list
-        return array_keys($byNum);
+        return \array_keys($byNum);
     }
 
     // ----------------------
@@ -183,10 +183,12 @@ final class ServiceRegistry
         return $this->descriptorSet;
     }
 
-    /** @return string[] */
+    /**
+     * @return string[]
+     */
     public function listServices(): array
     {
-        return array_keys($this->services);
+        return \array_keys($this->services);
     }
 
     // ----------------------
@@ -249,7 +251,7 @@ final class ServiceRegistry
         string $pkg,
         FieldDescriptorProto $ext,
     ): void {
-        $extendee = ltrim($ext->getExtendee(), ".");
+        $extendee = \ltrim($ext->getExtendee(), ".");
         $number = $ext->getNumber();
         if ($extendee !== "") {
             $this->extensionsByExtendee[$extendee][$number] = $file;

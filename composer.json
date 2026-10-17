@@ -20,13 +20,13 @@
         "spiral/nyholm-bridge": "^1.3",
         "spiral/queue": "*",
         "spiral/roadrunner-bridge": "^4.0",
-        "spiral/roadrunner-cli": "^2.5"
+        "spiral/roadrunner-cli": "^3.0"
     },
     "require-dev": {
         "spiral/code-style": "^2.2",
         "spiral/testing": "^2.3",
         "vimeo/psalm": "^6.10",
-        "spiral/dumper": "^3.3.1"
+        "spiral/dumper": "^3.3"
     },
     "autoload": {
         "psr-4": {
@@ -46,6 +46,13 @@
         "sort-packages": true,
         "allow-plugins": {
             "spiral/composer-publish-plugin": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-xbp4-qwr2-cbjj": "False positive: advisory range <2025.1.0 matches RoadRunner 3.x after the switch from calendar versioning. The metapackage ships no code; the rr 3.0.0 binary is built with go1.27.2, which contains the net/http fix."
+                }
+            }
         }
     },
     "scripts": {
