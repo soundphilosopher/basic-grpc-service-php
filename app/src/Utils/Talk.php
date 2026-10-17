@@ -12,7 +12,6 @@ final class Talk
         "goodbye" => true,
         "quit" => true,
     ];
-
     private static array $goodbyeResponses = [
         "Goodbye. It was nice talking to you.",
         "Thank you for talking with me.",
@@ -23,7 +22,6 @@ final class Talk
         "Maybe we could discuss this over more in our next session? Goodbye.",
         "Good-bye.",
     ];
-
     private static array $requestInputRegexToResponseOptions = [
         "/i need (.*)/" => [
             "Why do you need %s?",
@@ -229,7 +227,6 @@ final class Talk
             "Why don't you tell me?",
         ],
     ];
-
     private static array $defaultResponses = [
         "Please tell me more.",
         "Let's change focus a bit...Tell me about your family.",
@@ -240,7 +237,6 @@ final class Talk
         "How does that make you feel?",
         "How do you feel when you say that?",
     ];
-
     private static array $reflectedWords = [
         "am" => "are",
         "was" => "were",
@@ -257,12 +253,10 @@ final class Talk
         "you" => "me",
         "me" => "you",
     ];
-
     private static array $introResponses = [
         "Hi %s. I'm just a greeter.",
         "Before we begin, %s, let me tell you something about myself.",
     ];
-
     private static array $facts = [
         "I was created by Joseph Weizenbaum.",
         "I was created in the 1960s.",
@@ -274,51 +268,6 @@ final class Talk
         "I was one of the first programs capable of attempting the Turing test.",
         "I was designed as a method to show the superficiality of communication between man and machine.",
     ];
-
-    private static function preprocess(string $input): string
-    {
-        return trim(strtolower(trim($input)), ".!?'\"");
-    }
-
-    private static function randomElementFrom(array $list): string
-    {
-        return $list[array_rand($list)];
-    }
-
-    private static function reflect(string $fragment): string
-    {
-        $words = \preg_split("/\s+/", $fragment) ?: [];
-        foreach ($words as $i => $word) {
-            $lower = strtolower($word);
-            if (isset(self::$reflectedWords[$lower])) {
-                $words[$i] = self::$reflectedWords[$lower];
-            }
-        }
-        return implode(" ", $words);
-    }
-
-    private static function lookupResponse(string $input): string
-    {
-        foreach (
-            self::$requestInputRegexToResponseOptions
-            as $pattern => $responses
-        ) {
-            if (preg_match($pattern, $input, $matches)) {
-                $response = self::randomElementFrom($responses);
-
-                if (strpos($response, "%s") === false) {
-                    return $response;
-                }
-
-                if (isset($matches[1])) {
-                    $fragment = self::reflect($matches[1]);
-                    return sprintf($response, $fragment);
-                }
-            }
-        }
-
-        return self::randomElementFrom(self::$defaultResponses);
-    }
 
     /**
      * Main reply function
@@ -341,12 +290,56 @@ final class Talk
     {
         $intros = [];
         foreach (self::$introResponses as $template) {
-            $intros[] = sprintf($template, $name);
+            $intros[] = \sprintf($template, $name);
         }
 
         $intros[] = self::randomElementFrom(self::$facts);
         $intros[] = "How are you feeling today?";
 
         return $intros;
+    }
+
+    private static function preprocess(string $input): string
+    {
+        return \trim(\strtolower(\trim($input)), ".!?'\"");
+    }
+
+    private static function randomElementFrom(array $list): string
+    {
+        return $list[\array_rand($list)];
+    }
+
+    private static function reflect(string $fragment): string
+    {
+        $words = \preg_split("/\s+/", $fragment) ?: [];
+        foreach ($words as $i => $word) {
+            $lower = \strtolower($word);
+            if (isset(self::$reflectedWords[$lower])) {
+                $words[$i] = self::$reflectedWords[$lower];
+            }
+        }
+        return \implode(" ", $words);
+    }
+
+    private static function lookupResponse(string $input): string
+    {
+        foreach (
+            self::$requestInputRegexToResponseOptions as $pattern => $responses
+        ) {
+            if (\preg_match($pattern, $input, $matches)) {
+                $response = self::randomElementFrom($responses);
+
+                if (\strpos($response, "%s") === false) {
+                    return $response;
+                }
+
+                if (isset($matches[1])) {
+                    $fragment = self::reflect($matches[1]);
+                    return \sprintf($response, $fragment);
+                }
+            }
+        }
+
+        return self::randomElementFrom(self::$defaultResponses);
     }
 }

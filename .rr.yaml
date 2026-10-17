@@ -16,8 +16,6 @@ grpc:
     - "proto/basic/service/v1/service.proto"
     - "proto/io/cloudevents/v1/cloudevents.proto"
     - "proto/google/protobuf/descriptor.proto"
-    - "proto/grpc/reflection/v1/reflection.proto"
-    - "proto/grpc/reflection/v1alpha/reflection.proto"
   # pool:
   #   num_workers: 4
   #   max_jobs: 0

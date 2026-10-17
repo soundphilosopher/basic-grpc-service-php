@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 // GENERATED CODE -- DO NOT EDIT!
 
 // Original file comments:
@@ -18,18 +20,18 @@
 //
 // Service exported by server reflection
 //
+
 namespace Grpc\Reflection\v1alpha\Proto;
 
-/**
- */
-class ServerReflectionClient extends \Grpc\BaseStub {
-
+class ServerReflectionClient extends \Grpc\BaseStub
+{
     /**
      * @param string $hostname hostname
      * @param array $opts channel options
      * @param \Grpc\Channel $channel (optional) re-use channel object
      */
-    public function __construct($hostname, $opts, $channel = null) {
+    public function __construct($hostname, $opts, $channel = null)
+    {
         parent::__construct($hostname, $opts, $channel);
     }
 
@@ -40,10 +42,13 @@ class ServerReflectionClient extends \Grpc\BaseStub {
      * @param array $options call options
      * @return \Grpc\BidiStreamingCall
      */
-    public function ServerReflectionInfo($metadata = [], $options = []) {
-        return $this->_bidiRequest('/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo',
-        ['\Grpc\Reflection\v1alpha\Proto\ServerReflectionResponse','decode'],
-        $metadata, $options);
+    public function ServerReflectionInfo($metadata = [], $options = [])
+    {
+        return $this->_bidiRequest(
+            '/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo',
+            ['\Grpc\Reflection\v1alpha\Proto\ServerReflectionResponse','decode'],
+            $metadata,
+            $options,
+        );
     }
-
 }

@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 // GENERATED CODE -- DO NOT EDIT!
 
 // Original file comments:
@@ -23,18 +25,18 @@
 // The canonical version of this proto can be found at
 // https://github.com/grpc/grpc-proto/blob/master/grpc/reflection/v1/reflection.proto
 //
+
 namespace Grpc\Reflection\V1\Proto;
 
-/**
- */
-class ServerReflectionClient extends \Grpc\BaseStub {
-
+class ServerReflectionClient extends \Grpc\BaseStub
+{
     /**
      * @param string $hostname hostname
      * @param array $opts channel options
      * @param \Grpc\Channel $channel (optional) re-use channel object
      */
-    public function __construct($hostname, $opts, $channel = null) {
+    public function __construct($hostname, $opts, $channel = null)
+    {
         parent::__construct($hostname, $opts, $channel);
     }
 
@@ -45,10 +47,13 @@ class ServerReflectionClient extends \Grpc\BaseStub {
      * @param array $options call options
      * @return \Grpc\BidiStreamingCall
      */
-    public function ServerReflectionInfo($metadata = [], $options = []) {
-        return $this->_bidiRequest('/grpc.reflection.v1.ServerReflection/ServerReflectionInfo',
-        ['\Grpc\Reflection\V1\Proto\ServerReflectionResponse','decode'],
-        $metadata, $options);
+    public function ServerReflectionInfo($metadata = [], $options = [])
+    {
+        return $this->_bidiRequest(
+            '/grpc.reflection.v1.ServerReflection/ServerReflectionInfo',
+            ['\Grpc\Reflection\V1\Proto\ServerReflectionResponse','decode'],
+            $metadata,
+            $options,
+        );
     }
-
 }
