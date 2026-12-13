@@ -22,4 +22,13 @@
             <directory name="sdk" />
         </ignoreFiles>
     </projectFiles>
+    <stubs>
+        <!--
+            With ext-protobuf loaded, psalm reads the extension's internal RepeatedField
+            class, which has no generics. The google/protobuf library declares the same
+            class with @template annotations, which the generated SDK relies on
+            (RepeatedField<Foo>).
+        -->
+        <file name="vendor/google/protobuf/src/Google/Protobuf/RepeatedField.php" />
+    </stubs>
 </psalm>
