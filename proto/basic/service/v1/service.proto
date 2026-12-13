@@ -65,4 +65,14 @@ message BackgroundResponseEvent {
   google.protobuf.Timestamp started_at = 2;
   google.protobuf.Timestamp completed_at = 3;
   repeated SomeServiceResponse responses = 4;
+  // id of the background task, used to query its state via BasicService.BackgroundStatus
+  string task_id = 5;
+}
+
+message BackgroundStatusRequest {
+  string task_id = 1;
+}
+
+message BackgroundStatusResponse {
+  io.cloudevents.v1.CloudEvent cloud_event = 1;
 }

@@ -31,6 +31,25 @@ grpc:
   #     exec_ttl: 0s
   #     max_worker_memory: 0
 
+# Background processes of BasicService/Background: one job per process,
+# executed in parallel by the job workers.
+jobs:
+  consume: ["background"]
+  pool:
+    num_workers: 4
+  pipelines:
+    background:
+      driver: memory
+      config:
+        priority: 10
+        prefetch: 100
+
+# State of the background tasks (see App\Background\BackgroundTaskStore)
+kv:
+  background:
+    driver: memory
+    config: {}
+
 server:
   command: "php app.php"
   relay: pipes

@@ -4,31 +4,40 @@ declare(strict_types=1);
 
 namespace App\Endpoint;
 
-use Amp\Future;
-use App\Utils\ExternalCall;
+use App\Background\BackgroundTaskStore;
+use App\Background\ProcessJob;
 use App\Utils\Talk;
 use Basic\Service\V1\Proto\BackgroundRequest;
 use Basic\Service\V1\Proto\BackgroundResponse;
 use Basic\Service\V1\Proto\BackgroundResponseEvent;
+use Basic\Service\V1\Proto\BackgroundStatusRequest;
+use Basic\Service\V1\Proto\BackgroundStatusResponse;
 use Basic\Service\V1\Proto\HelloRequest;
 use Basic\Service\V1\Proto\HelloResponse;
 use Basic\Service\V1\Proto\HelloResponseEvent;
-use Basic\Service\V1\Proto\State;
 use Basic\Service\V1\Proto\TalkRequest;
 use Basic\Service\V1\Proto\TalkResponse;
 use Basic\V1\Proto\BasicServiceInterface;
 use Google\Protobuf\Any;
-use Google\Protobuf\Timestamp;
+use Google\Protobuf\Internal\Message;
 use Io\CloudEvents\V1\Proto\CloudEvent;
 use Psr\Log\LoggerInterface;
+use Spiral\Queue\QueueInterface;
 use Spiral\RoadRunner\GRPC;
-
-use function Amp\async;
-use function Amp\delay;
+use Spiral\RoadRunner\GRPC\Exception\GRPCException;
+use Spiral\RoadRunner\GRPC\Exception\NotFoundException;
+use Spiral\RoadRunner\GRPC\StatusCode;
 
 final class BasicService implements BasicServiceInterface
 {
-    public function __construct(private LoggerInterface $log) {}
+    /** Upper bound for BackgroundRequest.processes */
+    public const int MAX_PROCESSES = 100;
+
+    public function __construct(
+        private readonly LoggerInterface $log,
+        private readonly QueueInterface $queue,
+        private readonly BackgroundTaskStore $tasks,
+    ) {}
 
     #[\Override]
     public function Hello(
@@ -38,18 +47,8 @@ final class BasicService implements BasicServiceInterface
         $event = new HelloResponseEvent();
         $event->setGreeting("Hello, {$in->getMessage()}!");
 
-        $any = new Any();
-        $any->pack($event);
-
-        $cloudevent = new CloudEvent();
-        $cloudevent->setId(\uniqid());
-        $cloudevent->setSource("basic/v1/hello");
-        $cloudevent->setType("greeting");
-        $cloudevent->setSpecVersion("1.0");
-        $cloudevent->setProtoData($any);
-
         $response = new HelloResponse();
-        $response->setCloudEvent($cloudevent);
+        $response->setCloudEvent($this->cloudEvent("basic/v1/hello", "greeting", $event));
 
         return $response;
     }
@@ -67,60 +66,72 @@ final class BasicService implements BasicServiceInterface
         return $response;
     }
 
+    /**
+     * Starts one job per process and returns immediately with STATE_PROCESS and the task id.
+     * Use BackgroundStatus to follow the progress.
+     */
     #[\Override]
     public function Background(
         GRPC\ContextInterface $ctx,
         BackgroundRequest $in,
     ): BackgroundResponse {
-        $externalService = new ExternalCall();
-        $features = [];
-
-        $startedAt = new Timestamp();
-        $startedAt->fromDateTime(new \DateTime());
-        $event = new BackgroundResponseEvent();
-        $event->setState(State::STATE_PROCESS);
-        $event->setStartedAt($startedAt);
-
-        for ($i = 0; $i < $in->getProcesses(); $i++) {
-            $features[$i] = async(static function () use ($externalService, $i) {
-                delay(\random_int(1, 3));
-                return $externalService->call("service-{$i}", "0.{$i}.1");
-            });
+        $processes = (int) $in->getProcesses();
+        if ($processes < 0 || $processes > self::MAX_PROCESSES) {
+            throw GRPCException::create(
+                \sprintf('processes must be between 0 and %d', self::MAX_PROCESSES),
+                StatusCode::INVALID_ARGUMENT,
+            );
         }
 
-        while ($features) {
-            $response = Future\awaitAny($features);
-            $responses = $event->getResponses();
-            $responses[] = $response;
-
-            // error_log("Event: {$event->serializeToJsonString()}");
-            $this->log->info("Event: {$event->serializeToJsonString()}");
-
-            foreach ($features as $key => $feature) {
-                if ($feature->isComplete()) {
-                    unset($features[$key]);
-                }
-            }
+        $taskId = $this->tasks->create($processes);
+        for ($i = 0; $i < $processes; $i++) {
+            $this->queue->push(ProcessJob::NAME, ['taskId' => $taskId, 'index' => $i]);
         }
+        $this->log->info("Background task {$taskId} started with {$processes} processes");
 
-        $completedAt = new Timestamp();
-        $completedAt->fromDateTime(new \DateTime());
-        $event->setState(State::STATE_COMPLETE);
-        $event->setCompletedAt($completedAt);
+        $response = new BackgroundResponse();
+        $response->setCloudEvent($this->cloudEvent(
+            "basic/v1/background",
+            "processes",
+            $this->getTask($taskId),
+        ));
 
+        return $response;
+    }
+
+    #[\Override]
+    public function BackgroundStatus(
+        GRPC\ContextInterface $ctx,
+        BackgroundStatusRequest $in,
+    ): BackgroundStatusResponse {
+        $response = new BackgroundStatusResponse();
+        $response->setCloudEvent($this->cloudEvent(
+            "basic/v1/background",
+            "processes",
+            $this->getTask($in->getTaskId()),
+        ));
+
+        return $response;
+    }
+
+    private function getTask(string $taskId): BackgroundResponseEvent
+    {
+        return $this->tasks->get($taskId)
+            ?? throw new NotFoundException("Background task not found: {$taskId}");
+    }
+
+    private function cloudEvent(string $source, string $type, Message $data): CloudEvent
+    {
         $any = new Any();
-        $any->pack($event);
+        $any->pack($data);
 
         $cloudevent = new CloudEvent();
         $cloudevent->setId(\uniqid());
-        $cloudevent->setSource("basic/v1/background");
-        $cloudevent->setType("processes");
+        $cloudevent->setSource($source);
+        $cloudevent->setType($type);
         $cloudevent->setSpecVersion("1.0");
         $cloudevent->setProtoData($any);
 
-        $response = new BackgroundResponse();
-        $response->setCloudEvent($cloudevent);
-
-        return $response;
+        return $cloudevent;
     }
 }

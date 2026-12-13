@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application;
 
+use App\Application\Bootloader\BackgroundBootloader;
 use App\Application\Bootloader\ServiceRegistryBootloader;
 use Spiral\Boot\Bootloader\CoreBootloader;
 use Spiral\Bootloader as Framework;
@@ -55,6 +56,7 @@ class Kernel extends \Spiral\Framework\Kernel
             NyholmBootloader::class,
 
             RoadRunnerBridge\GRPCBootloader::class,
+            RoadRunnerBridge\QueueBootloader::class,
 
             // Console commands
             Framework\CommandBootloader::class,
@@ -67,6 +69,9 @@ class Kernel extends \Spiral\Framework\Kernel
 
             // Add ServiceRegistryBootloader
             ServiceRegistryBootloader::class,
+
+            // Background task state (RoadRunner KV)
+            BackgroundBootloader::class,
         ];
     }
 }
