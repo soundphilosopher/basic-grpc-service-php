@@ -13,12 +13,17 @@
 min_version = "2025.1.0"
 
 [tools]
-# vfox-php compiles PHP from source and installs Composer alongside it.
+# vfox-php compiles PHP from source (once per version) and installs Composer alongside it.
+# Pinned to a minor line so a new PHP release doesn't trigger a rebuild of PHP and its extensions.
+# Stay on 8.5 until a grpc release includes https://github.com/grpc/grpc/pull/43991:
+# ext-grpc <= 1.86.0 doesn't compile on PHP 8.6 (XtOffsetOf was removed).
 # See https://github.com/jdx/vfox-php#requirements for the required system build dependencies.
-php = "latest"
+php = "8.5"
 buf = "latest"
 grpcurl = "latest"
 mkcert = "latest"
+# PIE (PHP Installer for Extensions), successor of pecl: https://github.com/php/pie
+"github:php/pie" = { version = "latest", bin = "pie" }
 
 [env]
 GRPC_ADDR = "localhost:9443"
@@ -37,25 +42,34 @@ description = "Set up everything needed to run the server"
 depends = ["setup:php-ext", "setup:composer", "setup:env", "setup:rr", "setup:certs", "generate"]
 
 [tasks."setup:php-ext"]
-description = "Build and enable the grpc and protobuf PHP extensions (grpc takes a while)"
+description = "Build and enable the grpc (PIE) and protobuf (pecl) PHP extensions (grpc takes a while)"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
-scan_dir="$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"
-for ext in grpc protobuf; do
-  if php -m | grep -qix "$ext"; then
-    echo "ext-$ext already enabled"
-    continue
-  fi
-  echo "Building ext-$ext via pecl ..."
-  printf '\n' | MAKEFLAGS="-j$(nproc)" pecl install "$ext"
-  if [ -n "$scan_dir" ]; then
-    echo "extension=$ext.so" > "$scan_dir/$ext.ini"
-  else
-    echo "No ini scan dir configured, add 'extension=$ext.so' to $(php -r 'echo php_ini_loaded_file();')" >&2
+
+# grpc: official PIE package (https://packagist.org/packages/grpc/grpc-php-ext).
+# PIE builds with parallel make jobs and enables the extension itself.
+if php -m | grep -qix grpc; then
+  echo "ext-grpc already enabled"
+else
+  echo "Building ext-grpc via PIE ..."
+  pie install --with-php-config="$(command -v php-config)" grpc/grpc-php-ext
+fi
+
+# protobuf: no official PIE package yet, so it still comes from pecl.
+if php -m | grep -qix protobuf; then
+  echo "ext-protobuf already enabled"
+else
+  echo "Building ext-protobuf via pecl ..."
+  printf '\n' | MAKEFLAGS="-j$(nproc)" pecl install protobuf
+  scan_dir="$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"
+  if [ -z "$scan_dir" ]; then
+    echo "No ini scan dir configured, add 'extension=protobuf.so' to $(php -r 'echo php_ini_loaded_file();')" >&2
     exit 1
   fi
-done
+  echo "extension=protobuf.so" > "$scan_dir/protobuf.ini"
+fi
+
 php -m | grep -iE '^(grpc|protobuf|sockets|mbstring)$'
 '''
 

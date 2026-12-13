@@ -75,8 +75,8 @@ service BasicService {
 ## 📦 Prerequisites
 
 - 🐘 **PHP 8.1 or higher**
-- 🔌 **gRPC PHP Extension** (`ext-grpc`)
-- 📡 **Protobuf PHP Extension** (`ext-protobuf`)
+- 🔌 **gRPC PHP Extension** (`ext-grpc`, e.g. `pie install grpc/grpc-php-ext`)
+- 📡 **Protobuf PHP Extension** (`ext-protobuf`, e.g. `pecl install protobuf`)
 - 🎼 **Composer** for dependency management
 - 🦬 **Buf CLI** for protocol buffer generation
 - 🛣️ **RoadRunner** binary (automatically downloaded)
@@ -90,6 +90,10 @@ mise install          # PHP is compiled from source, see https://github.com/jdx/
 mise run setup        # ext-grpc/ext-protobuf, composer install, .env, RoadRunner, TLS certs, SDK generation
 mise run serve        # start the gRPC server on localhost:9443
 ```
+
+> ⏳ **The first setup takes a while.** mise has no prebuilt PHP binaries for Linux/macOS, so `mise install` compiles PHP from source (needs the [build dependencies](https://github.com/jdx/vfox-php#requirements)). `mise run setup` then compiles `ext-grpc` (via [PIE](https://github.com/php/pie)), which bundles a large part of the gRPC C++ core and is by far the slowest step, plus `ext-protobuf` (via pecl, as there is no official PIE package yet). On a 4-core machine this took about 7 minutes for PHP and about 33 minutes for both extensions.
+>
+> This happens **once per PHP version**: later runs reuse the installed PHP and skip extensions that are already enabled. PHP is pinned to a minor version (`8.5`) in `mise.toml`, so a new upstream release doesn't trigger a rebuild until you change the pin. PHP 8.6 is not used yet because `ext-grpc` ≤ 1.86.0 doesn't compile on it ([grpc/grpc#43991](https://github.com/grpc/grpc/pull/43991)).
 
 In a second terminal:
 
