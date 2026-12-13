@@ -45,14 +45,12 @@ final class ServiceRegistry
         $fds->mergeFromString($bytes);
         $this->descriptorSet = $fds;
 
-        /** @var FileDescriptorProto $file */
         foreach ($fds->getFile() as $file) {
             $this->filesByName[$file->getName()] = $file;
 
             $pkg = $file->getPackage();
             $this->indexFileSymbols($file, $pkg);
 
-            /** @var ServiceDescriptorProto $svc */
             foreach ($file->getService() as $svc) {
                 $fqService =
                     $pkg !== "" ? "{$pkg}.{$svc->getName()}" : $svc->getName();
@@ -67,7 +65,7 @@ final class ServiceRegistry
 
     /**
      * Return serialized FileDescriptorProto bytes for $filename and all its transitive dependencies.
-     * @return string[]|null
+     * @return list<string>|null
      */
     public function getFileByFilenameBytes(string $filename): ?array
     {
@@ -84,7 +82,7 @@ final class ServiceRegistry
 
     /**
      * Like the TS getFileContainingSymbol(): find the defining file for $fqSymbol and return it + deps.
-     * @return string[]|null
+     * @return list<string>|null
      */
     public function getFileContainingSymbolBytes(string $fqSymbol): ?array
     {
@@ -101,7 +99,7 @@ final class ServiceRegistry
 
     /**
      * Like the TS getFileContainingExtension(): find the file that defines an extension for $containingType/$number.
-     * @return string[]|null
+     * @return list<string>|null
      */
     public function getFileContainingExtensionBytes(
         string $containingType,
@@ -125,7 +123,7 @@ final class ServiceRegistry
     /**
      * getAllExtensionNumbersOfType(registry, value) -> int[]
      * - $value is a fully-qualified message name (<package>.<Message>[.<Nested>...])
-     * @return int[]
+     * @return list<int>
      */
     public function getAllExtensionNumbersOfType(string $fqMessage): array
     {
@@ -184,7 +182,7 @@ final class ServiceRegistry
     }
 
     /**
-     * @return string[]
+     * @return list<string>
      */
     public function listServices(): array
     {
@@ -269,7 +267,7 @@ final class ServiceRegistry
      * Order isn’t mandated by the reflection spec; this returns a postorder list where
      * dependencies appear before the file that depends on them.
      *
-     * @return FileDescriptorProto[]
+     * @return list<FileDescriptorProto>
      */
     private function collectFileWithDeps(FileDescriptorProto $root): array
     {
