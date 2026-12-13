@@ -11,3 +11,8 @@
 /*.cache
 
 /certs/local.*
+
+# private keys / certificates
+*.key
+*.pem
+*.crt
