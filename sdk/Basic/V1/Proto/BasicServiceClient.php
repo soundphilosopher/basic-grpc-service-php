@@ -53,6 +53,9 @@ class BasicServiceClient extends \Grpc\BaseStub
     }
 
     /**
+     * Starts the background processes and returns immediately with STATE_PROCESS and a task_id.
+     * RoadRunner can't stream to PHP workers, so the stream carries a single message:
+     * poll BackgroundStatus with the task_id for the progress and the final result.
      * @param \Basic\Service\V1\Proto\BackgroundRequest $argument input argument
      * @param array $metadata metadata
      * @param array $options call options
@@ -67,6 +70,26 @@ class BasicServiceClient extends \Grpc\BaseStub
             '/basic.v1.BasicService/Background',
             $argument,
             ['\Basic\Service\V1\Proto\BackgroundResponse', 'decode'],
+            $metadata,
+            $options,
+        );
+    }
+
+    /**
+     * @param \Basic\Service\V1\Proto\BackgroundStatusRequest $argument input argument
+     * @param array $metadata metadata
+     * @param array $options call options
+     * @return \Grpc\UnaryCall<\Basic\Service\V1\Proto\BackgroundStatusResponse>
+     */
+    public function BackgroundStatus(
+        \Basic\Service\V1\Proto\BackgroundStatusRequest $argument,
+        $metadata = [],
+        $options = [],
+    ) {
+        return $this->_simpleRequest(
+            '/basic.v1.BasicService/BackgroundStatus',
+            $argument,
+            ['\Basic\Service\V1\Proto\BackgroundStatusResponse', 'decode'],
             $metadata,
             $options,
         );

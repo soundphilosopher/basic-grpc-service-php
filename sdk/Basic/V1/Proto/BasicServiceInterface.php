@@ -30,4 +30,10 @@ interface BasicServiceInterface extends GRPC\ServiceInterface
      * @throws GRPC\Exception\InvokeException
      */
     public function Background(GRPC\ContextInterface $ctx, \Basic\Service\V1\Proto\BackgroundRequest $in): \Basic\Service\V1\Proto\BackgroundResponse;
+
+    /**
+     *
+     * @throws GRPC\Exception\InvokeException
+     */
+    public function BackgroundStatus(GRPC\ContextInterface $ctx, \Basic\Service\V1\Proto\BackgroundStatusRequest $in): \Basic\Service\V1\Proto\BackgroundStatusResponse;
 }

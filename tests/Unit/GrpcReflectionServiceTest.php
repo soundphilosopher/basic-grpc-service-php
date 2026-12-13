@@ -15,13 +15,6 @@ final class GrpcReflectionServiceTest extends TestCase
 {
     private GrpcReflectionService $service;
 
-    protected function setUp(): void
-    {
-        $this->service = new GrpcReflectionService(
-            new ServiceRegistry(__DIR__ . '/../../sdk/descriptor.bin'),
-        );
-    }
-
     public function testListServices(): void
     {
         $resp = $this->call(new ServerReflectionRequest(['list_services' => '*']));
@@ -56,6 +49,13 @@ final class GrpcReflectionServiceTest extends TestCase
 
         self::assertSame('error_response', $resp->getMessageResponse());
         self::assertSame(5, $resp->getErrorResponse()->getErrorCode());
+    }
+
+    protected function setUp(): void
+    {
+        $this->service = new GrpcReflectionService(
+            new ServiceRegistry(__DIR__ . '/../../sdk/descriptor.bin'),
+        );
     }
 
     private function call(ServerReflectionRequest $req): \Grpc\Reflection\V1\Proto\ServerReflectionResponse

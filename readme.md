@@ -14,17 +14,17 @@
 ## 📋 Overview
 
 This project demonstrates a basic gRPC service implementation in PHP, featuring:
-- 🎯 **Unary RPC methods** (Hello, Talk, Background processing)
+- 🎯 **Unary RPC methods** (Hello, Talk, Background, BackgroundStatus)
 - ☁️ **CloudEvents integration** for event-driven responses
 - 🛠️ **Buf CLI integration** for protocol buffer code generation
 - 🔐 **TLS/SSL support** with certificate-based encryption
-- ⚡ **Asynchronous background processing** with Amphp
+- ⚡ **Background processing** with RoadRunner jobs, running in parallel on the job workers
 - 🔍 **Reflection support** for service discovery
 - 📝 **Structured logging** with Monolog
 
 ## ⚠️ Important Limitations
 
-**PHP gRPC Streaming Limitations**: The current PHP protobuf compiler **does not support streaming methods**. While the `.proto` files define streaming RPCs (`Talk` and `Background`), they are implemented as **unary methods** due to this limitation. This is a known constraint when using gRPC with PHP. 🚧
+**No gRPC streaming with RoadRunner**: the protobuf compiler does generate streaming *clients*, but RoadRunner's PHP workers handle one request and send one response, so RoadRunner serves every method as unary. The `.proto` files keep the streaming RPCs (`Talk` and `Background`), which carry a single message per call. `Background` therefore starts the work as background jobs and returns immediately; `BackgroundStatus` reports the progress. 🚧
 
 ## 🏗️ Architecture
 
@@ -35,17 +35,15 @@ declare(strict_types=1);
 
 namespace App\Endpoint;
 
-use App\Utils\ExternalCall;
+use App\Background\BackgroundTaskStore;
+use App\Background\ProcessJob;
 use App\Utils\Talk;
-use Google\Protobuf\Timestamp;
-use Basic\Service\V1\Proto\BackgroundResponseEvent;
-use Google\Protobuf\Any;
 use Basic\Service\V1\Proto\BackgroundRequest;
 use Basic\Service\V1\Proto\BackgroundResponse;
+use Basic\Service\V1\Proto\BackgroundStatusRequest;
+use Basic\Service\V1\Proto\BackgroundStatusResponse;
 use Basic\Service\V1\Proto\HelloRequest;
 use Basic\Service\V1\Proto\HelloResponse;
-use Basic\Service\V1\Proto\HelloResponseEvent;
-use Basic\Service\V1\Proto\State;
 use Basic\Service\V1\Proto\TalkRequest;
 use Basic\Service\V1\Proto\TalkResponse;
 use Basic\V1\Proto\BasicServiceInterface;
@@ -53,7 +51,7 @@ use Basic\V1\Proto\BasicServiceInterface;
 
 ### 🎪 Service Definition
 
-The service implements three main RPC methods:
+The service implements four RPC methods:
 
 ```proto
 syntax = "proto3";
@@ -69,6 +67,7 @@ service BasicService {
     rpc Hello(basic.service.v1.HelloRequest) returns (basic.service.v1.HelloResponse) {}
     rpc Talk(stream basic.service.v1.TalkRequest) returns (stream basic.service.v1.TalkResponse) {}
     rpc Background(basic.service.v1.BackgroundRequest) returns (stream basic.service.v1.BackgroundResponse) {}
+    rpc BackgroundStatus(basic.service.v1.BackgroundStatusRequest) returns (basic.service.v1.BackgroundStatusResponse) {}
 }
 ```
 
@@ -91,7 +90,7 @@ mise run setup        # ext-grpc/ext-protobuf, composer install, .env, RoadRunne
 mise run serve        # start the gRPC server on localhost:9443
 ```
 
-> ⏳ **The first setup takes a while.** mise has no prebuilt PHP binaries for Linux/macOS, so `mise install` compiles PHP from source (needs the [build dependencies](https://github.com/jdx/vfox-php#requirements)). `mise run setup` then compiles `ext-grpc` (via [PIE](https://github.com/php/pie)), which bundles a large part of the gRPC C++ core and is by far the slowest step, plus `ext-protobuf` (via pecl, as there is no official PIE package yet). On a 4-core machine this took about 7 minutes for PHP and about 33 minutes for both extensions.
+> ⏳ **The first setup takes a while.** mise has no prebuilt PHP binaries for Linux/macOS, so `mise install` compiles PHP from source (needs the [build dependencies](https://github.com/jdx/vfox-php#requirements)). `mise run setup` then compiles `ext-grpc` (via [PIE](https://github.com/php/pie)), which bundles a large part of the gRPC C++ core and is by far the slowest step, plus `ext-protobuf` (via pecl, as there is no official PIE package yet; pinned to 5.36.2 because 5.37.0 intermittently segfaults on shutdown). On a 4-core machine this took about 7 minutes for PHP and about 33 minutes for both extensions.
 >
 > This happens **once per PHP version**: later runs reuse the installed PHP and skip extensions that are already enabled. PHP is pinned to a minor version (`8.5`) in `mise.toml`, so a new upstream release doesn't trigger a rebuild until you change the pin. PHP 8.6 is not used yet because `ext-grpc` ≤ 1.86.0 doesn't compile on it ([grpc/grpc#43991](https://github.com/grpc/grpc/pull/43991)).
 
@@ -101,7 +100,9 @@ In a second terminal:
 mise run grpc:all                      # health check, list and call every RPC
 mise run grpc:hello "Alice"
 mise run grpc:talk "I need a coffee"
-mise run grpc:background 5
+mise run grpc:background 5            # start a task, returns the task id immediately
+mise run grpc:background-status <id>  # state and results so far
+mise run grpc:background-wait 5       # start a task and poll until it's complete
 mise run grpc:describe basic.service.v1.BackgroundResponseEvent
 mise run e2e                           # start server, run all grpcurl calls, stop server
 ```
@@ -199,9 +200,14 @@ plugins:
 - **Purpose**: ELIZA-style chatbot that provides therapeutic responses 🤖
 
 ### ⚡ Background Method
-- **Input**: `BackgroundRequest` with `processes` count
-- **Output**: `BackgroundResponse` with CloudEvent containing processing results
-- **Purpose**: Simulates async background processing with multiple concurrent tasks
+- **Input**: `BackgroundRequest` with `processes` count (0–100)
+- **Output**: `BackgroundResponse` with a CloudEvent containing `STATE_PROCESS` and the `task_id`, returned immediately
+- **Purpose**: Starts one RoadRunner job per process; the jobs run in parallel on the job workers
+
+### 🔎 BackgroundStatus Method
+- **Input**: `BackgroundStatusRequest` with the `task_id`
+- **Output**: `BackgroundStatusResponse` with a CloudEvent containing the state (`STATE_PROCESS` / `STATE_COMPLETE`), `started_at`, `completed_at` and the results so far, in completion order
+- **Errors**: `NOT_FOUND` for unknown or expired tasks (tasks are kept for one hour)
 
 ## 🧪 Testing
 
@@ -272,23 +278,32 @@ All responses are wrapped in CloudEvents format, providing standardized event me
         $cloudevent->setProtoData($protoData);
 ```
 
-### ⚡ Asynchronous Processing
-The Background method demonstrates concurrent processing using Amphp:
+### ⚡ Background Jobs
+`Background` pushes one job per process to the RoadRunner `background` pipeline (in-memory, see `.rr.yaml`) and returns right away:
 
 ```php
 <?php
 //...
 
-        for ($i = 0; $i < $in->getProcesses(); $i++) {
-            $features[$i] = async(function () use ($externalService, $i) {
-                delay(random_int(1, 3));
-                return $externalService->call("service-{$i}", "0.{$i}.1");
-            });
+        $taskId = $this->tasks->create($processes);
+        for ($i = 0; $i < $processes; $i++) {
+            $this->queue->push(ProcessJob::NAME, ['taskId' => $taskId, 'index' => $i]);
         }
+```
 
-        while ($features) {
-            $response = Future\awaitAny($features);
-            $responses = $event->getResponses();
+RoadRunner runs the jobs in parallel on its job workers. Each job stores its result under its own key in the RoadRunner KV storage `background`, so parallel jobs never overwrite each other, and `BackgroundStatus` assembles the current state from there:
+
+```php
+<?php
+//...
+
+    public function invoke(BackgroundTaskStore $store, ExternalCall $externalService, string $taskId, int $index): void
+    {
+        // simulate a slow external service
+        \sleep(\random_int(1, 3));
+
+        $store->addResult($taskId, $index, $externalService->call("service-{$index}", "0.{$index}.1"));
+    }
 ```
 
 ### 🤖 ELIZA Chatbot
@@ -311,10 +326,11 @@ The Talk utility implements a classic ELIZA chatbot with pattern matching:
 
 ## 🚨 Known Issues & Limitations
 
-1. **🚧 Streaming Not Supported**: PHP's protobuf compiler doesn't generate streaming method implementations
+1. **🚧 Streaming Not Supported**: RoadRunner serves every gRPC method as unary, because its PHP workers handle one request and send one response. Long-running work goes through background jobs instead (see `Background` / `BackgroundStatus`)
 2. **🔍 grpcurl & Reflection**: RoadRunner 3 registers the gRPC reflection services itself, but its implementation can only *list* services, not resolve their symbols. Use grpcurl with the descriptor set generated by Buf (`-protoset sdk/descriptor.bin`), which is what the `grpc:*` mise tasks do. The PHP reflection endpoints in `app/src/Endpoint` are not reachable through RoadRunner (the reflection RPC is a bidirectional stream) and are kept as a reference implementation.
 3. **🔂 One message per streaming call**: `Talk` and `Background` are proxied as unary calls, so sending more than one request message fails with `cardinality violation`
-4. **🏭 Production Readiness**: This is a demonstration project; additional hardening needed for production use
+4. **💾 In-memory background state**: jobs and task state live in RoadRunner's memory drivers, so they are lost when the server restarts
+5. **🏭 Production Readiness**: This is a demonstration project; additional hardening needed for production use
 
 ## 🤝 Contributing
 
@@ -328,7 +344,7 @@ The Talk utility implements a classic ELIZA chatbot with pattern matching:
 - 🌀 **Spiral Framework**: Modern PHP framework with dependency injection
 - 🛣️ **RoadRunner**: High-performance application server for PHP
 - 📡 **gRPC PHP**: Official gRPC extension for PHP
-- ⚡ **Amphp**: Async concurrency framework
+- 📬 **RoadRunner Jobs & KV**: background job queue and in-memory key-value storage
 - 🦬 **Buf**: Modern protobuf toolchain
 
 ## 📄 License
