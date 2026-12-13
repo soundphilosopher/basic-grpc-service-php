@@ -57,11 +57,17 @@ else
 fi
 
 # protobuf: no official PIE package yet, so it still comes from pecl.
-if php -m | grep -qix protobuf; then
-  echo "ext-protobuf already enabled"
+# Pinned to 5.36.2: 5.37.0 intermittently segfaults on shutdown
+# (Message_dtor -> ObjCache_Delete), e.g. at the end of the PHPUnit run.
+protobuf_version="5.36.2"
+if [ "$(php -r 'echo phpversion("protobuf") ?: "";')" = "$protobuf_version" ]; then
+  echo "ext-protobuf $protobuf_version already enabled"
 else
-  echo "Building ext-protobuf via pecl ..."
-  printf '\n' | MAKEFLAGS="-j$(nproc)" pecl install protobuf
+  echo "Building ext-protobuf $protobuf_version via pecl ..."
+  if pecl list | grep -qi '^protobuf '; then
+    pecl uninstall protobuf
+  fi
+  printf '\n' | MAKEFLAGS="-j$(nproc)" pecl install "protobuf-$protobuf_version"
   scan_dir="$(php -r 'echo PHP_CONFIG_FILE_SCAN_DIR;')"
   if [ -z "$scan_dir" ]; then
     echo "No ini scan dir configured, add 'extension=protobuf.so' to $(php -r 'echo php_ini_loaded_file();')" >&2
