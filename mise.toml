@@ -178,11 +178,51 @@ run = '''
 '''
 
 [tasks."grpc:background"]
-description = "Call BasicService/Background with N concurrent processes"
+description = "Start a background task with N processes (returns the task id immediately)"
 usage = 'arg "[processes]" default="3"'
 run = '''
 {{vars.grpcurl}} -d "{\"processes\": $(( usage_processes ))}" \
   $GRPC_ADDR basic.v1.BasicService/Background
+'''
+
+[tasks."grpc:background-status"]
+description = "Get the state and results of a background task"
+usage = 'arg "<task_id>"'
+run = '''
+{{vars.grpcurl}} -d "$(php -r 'echo json_encode(["taskId" => $argv[1]]);' -- "$usage_task_id")" \
+  $GRPC_ADDR basic.v1.BasicService/BackgroundStatus
+'''
+
+[tasks."grpc:background-wait"]
+description = "Start a background task and poll BackgroundStatus until it is complete"
+usage = '''
+arg "[processes]" default="3"
+flag "--timeout <seconds>" default="60" help="Give up after this many seconds"
+'''
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+grpc() { {{vars.grpcurl}} "$@"; }
+field() { php -r '$e = json_decode(stream_get_contents(STDIN), true)["cloudEvent"]["protoData"]; echo $e[$argv[1]] ?? "";' -- "$1"; }
+
+started="$(grpc -d "{\"processes\": $(( usage_processes ))}" "$GRPC_ADDR" basic.v1.BasicService/Background)"
+task_id="$(field taskId <<< "$started")"
+echo "task $task_id started with $(( usage_processes )) processes"
+
+for (( i = 0; i < usage_timeout; i++ )); do
+  status="$(grpc -d "{\"taskId\": \"$task_id\"}" "$GRPC_ADDR" basic.v1.BasicService/BackgroundStatus)"
+  state="$(field state <<< "$status")"
+  done_count="$(php -r 'echo count(json_decode(stream_get_contents(STDIN), true)["cloudEvent"]["protoData"]["responses"] ?? []);' <<< "$status")"
+  echo "${i}s: $state ($done_count/$(( usage_processes )) done)"
+  if [ "$state" = "STATE_COMPLETE" ]; then
+    echo "$status"
+    exit 0
+  fi
+  sleep 1
+done
+
+echo "task $task_id not complete after ${usage_timeout}s" >&2
+exit 1
 '''
 
 [tasks."grpc:all"]
@@ -192,7 +232,7 @@ run = [
   { task = "grpc:list" },
   { task = "grpc:hello" },
   { task = "grpc:talk" },
-  { task = "grpc:background" },
+  { task = "grpc:background-wait" },
 ]
 
 [tasks.e2e]

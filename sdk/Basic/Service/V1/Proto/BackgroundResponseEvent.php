@@ -32,6 +32,13 @@ class BackgroundResponseEvent extends \Google\Protobuf\Internal\Message
     protected $completed_at = null;
 
     /**
+     * id of the background task, used to query its state via BasicService.BackgroundStatus
+     *
+     * Generated from protobuf field <code>string task_id = 5 [json_name = "taskId"];</code>
+     */
+    protected $task_id = '';
+
+    /**
      * Generated from protobuf field <code>repeated .basic.service.v1.SomeServiceResponse responses = 4 [json_name = "responses"];</code>
      */
     private $responses;
@@ -46,6 +53,8 @@ class BackgroundResponseEvent extends \Google\Protobuf\Internal\Message
      *     @type \Google\Protobuf\Timestamp $started_at
      *     @type \Google\Protobuf\Timestamp $completed_at
      *     @type \Basic\Service\V1\Proto\SomeServiceResponse[] $responses
+     *     @type string $task_id
+     *           id of the background task, used to query its state via BasicService.BackgroundStatus
      * }
      */
     public function __construct($data = null)
@@ -158,6 +167,32 @@ class BackgroundResponseEvent extends \Google\Protobuf\Internal\Message
     {
         $arr = GPBUtil::checkRepeatedField($var, GPBType::MESSAGE, SomeServiceResponse::class);
         $this->responses = $arr;
+
+        return $this;
+    }
+
+    /**
+     * id of the background task, used to query its state via BasicService.BackgroundStatus
+     *
+     * Generated from protobuf field <code>string task_id = 5 [json_name = "taskId"];</code>
+     * @return string
+     */
+    public function getTaskId()
+    {
+        return $this->task_id;
+    }
+
+    /**
+     * id of the background task, used to query its state via BasicService.BackgroundStatus
+     *
+     * Generated from protobuf field <code>string task_id = 5 [json_name = "taskId"];</code>
+     * @param string $var
+     * @return $this
+     */
+    public function setTaskId($var)
+    {
+        GPBUtil::checkString($var, true);
+        $this->task_id = $var;
 
         return $this;
     }
